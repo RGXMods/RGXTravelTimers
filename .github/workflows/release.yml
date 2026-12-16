@@ -1,0 +1,18 @@
+name: Package and Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: RGXMods/RGX-Framework/.github/workflows/publish-consumer-addon.yml@a6cc8648b6d57eb92ed6757e13194b73b2a24980
+    with:
+      addon: RGXTravelTimers
+    secrets:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}

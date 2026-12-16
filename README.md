@@ -2,6 +2,8 @@
 
 A standalone WoW Forever and Classic Era addon for flight-path countdowns. It uses RGX-Framework for options, chat, saved settings and the minimap launcher.
 
+[Download the latest release](https://github.com/RGXMods/RGXTravelTimers/releases/latest).
+
 ## Flight paths
 
 The movable HUD appears while the client reports that the character is on a taxi. It shows an approximate countdown for a known route or elapsed time if the route is unknown or its estimate expires. Known direct routes use either a character's own completed trip or the baseline for that client. A multi-hop estimate requires timings for every leg.
