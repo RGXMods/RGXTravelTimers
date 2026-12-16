@@ -2,7 +2,7 @@
 
 A standalone WoW Forever and Classic Era addon for flight-path countdowns. It uses RGX-Framework for options, chat, saved settings and the minimap launcher.
 
-[Download the latest release](https://github.com/RGXMods/RGXTravelTimers/releases/latest).
+Download from [GitHub Releases](https://github.com/RGXMods/RGXTravelTimers/releases/latest), [CurseForge](https://www.curseforge.com/wow/addons/rgx-travel-timers), or [Wago Addons](https://addons.wago.io/addons/rgx-travel-timers).
 
 ## Flight paths
 
