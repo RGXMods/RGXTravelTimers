@@ -31,17 +31,23 @@ local function CaptureTaxiMap(self)
 end
 
 local function GetHops(map, slot)
-    if not GetNumRoutes or not TaxiGetNodeSlot then return end
+    if not GetNumRoutes then return end
     local count = GetNumRoutes(slot)
-    if not count or count < 2 or count > 20 then return end
+    if not count or count < 1 or count > 20 then return end
+    if count == 1 then return { map.slots[slot].id } end
+    if not TaxiGetNodeSlot then return end
     local destinations = {}
-    for index = 2, count do
-        local node = map.slots[TaxiGetNodeSlot(slot, index, true)]
-        if not node then return end
-        destinations[#destinations + 1] = node.id
+    local previous = map.source
+    for index = 1, count do
+        local first = map.slots[TaxiGetNodeSlot(slot, index, true)]
+        local second = map.slots[TaxiGetNodeSlot(slot, index, false)]
+        if not first or not second or first.id == second.id then return end
+        local nextNode = first.id == previous and second.id or second.id == previous and first.id
+        if not nextNode then return end
+        destinations[index] = nextNode
+        previous = nextNode
     end
-    destinations[#destinations + 1] = map.slots[slot].id
-    return destinations
+    if previous == map.slots[slot].id then return destinations end
 end
 
 local function RouteSelected(self, slot)
@@ -53,15 +59,18 @@ local function RouteSelected(self, slot)
     local destination = map.slots[slot]
     if not map.source or not destination or map.source == destination.id then return end
 
-    local baseline = ns.routes[flavor][UnitFactionGroup("player")] or {}
+    local hops = GetHops(map, slot)
+    local calibration = self.db.char.flightCalibration
+    local pace = type(calibration) == "table" and calibration.build == self.geometryBuild
+        and calibration.pace
+    local legs = self.geometry and self.geometry[map.source]
     local duration, confidence = Flight.Estimate(self.db.char.flightTimes or {},
-        baseline, map.source, destination.id)
-    if not duration then
-        duration, confidence = Flight.Estimate({}, baseline, map.source, destination.id, GetHops(map, slot))
-    end
+        self.geometry, pace, map.source, destination.id, hops)
     self.selection = {
         selectedAt = now, from = map.source, to = destination.id,
         destination = destination.name, duration = duration, confidence = confidence,
+        directDistance = hops and #hops == 1 and legs and legs[destination.id] or nil,
+        geometryBuild = self.geometryBuild,
     }
     Debug(self, "Taxi selection recorded; waiting for takeoff.")
     self.taxiMap = nil
@@ -82,6 +91,11 @@ local function FinishFlight(self, now)
         learned[flight.from] = learned[flight.from] or {}
         learned[flight.from][flight.to] = elapsed
         self.db.char.flightTimes = learned
+        if flight.directDistance and flight.geometryBuild == self.geometryBuild then
+            self.db.char.flightCalibration = {
+                build = self.geometryBuild, pace = flight.directDistance / elapsed,
+            }
+        end
         Debug(self, "Normal landing recorded: " .. Flight.FormatTime(elapsed) .. ".")
         ClearFlight(self)
     elseif flight.interrupted or now - flight.offTaxiAt > landingWindow then
@@ -145,6 +159,10 @@ local function EnterWorld(self, _, reloading)
             and type(saved.startedAt) == "number" and saved.startedAt <= now
             and now - saved.startedAt <= 3600 and not saved.offTaxiAt then
             self.flight = saved
+            if saved.confidence ~= "observed"
+                and (saved.confidence ~= "calibrated" or saved.geometryBuild ~= self.geometryBuild or not self.geometry) then
+                saved.duration, saved.confidence = nil, nil
+            end
             -- Reload time is not independently measured; never learn from this trip.
             saved.interrupted = true
             Debug(self, "Airborne timer recovered after UI reload.")
@@ -239,6 +257,13 @@ end
 local function Initialize(self)
     ConfigureDebug(self)
     if not flavor or not UnitOnTaxi then return end
+    if type(GetBuildInfo) == "function" then
+        local version, build = GetBuildInfo()
+        if version and build then
+            self.geometryBuild = version .. "." .. build
+            self.geometry = ns.geometry[self.geometryBuild]
+        end
+    end
     CreateHUD(self)
     RGX:Hook(_G, "TakeTaxiNode", function(slot) RouteSelected(self, slot) end)
     self.canDetectEarlyLanding = RGX:Hook(_G, "TaxiRequestEarlyLanding", function()
