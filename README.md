@@ -16,7 +16,7 @@ Dock-only boat and zeppelin status is tracked separately in [#2](https://gitlab.
 
 ## Data and development
 
-The two route packs use the Classic Era timing overlay and, on Forever, its Forever-specific overrides from `LudiusMaximus/InFlight@38c6a71a612f9dc0b0fa756f985bc518f21d36e4`, `Defaults.lua:21226–22307,22948–23107`. The post-Cataclysm table and unsupported nonnumeric route identifiers are excluded. See `THIRD_PARTY_NOTICES.txt`.
+The two route packs use the Classic Era timing overlay and, on Forever, its Forever-specific overrides from `LudiusMaximus/InFlight@38c6a71a612f9dc0b0fa756f985bc518f21d36e4`, `Defaults.lua:21226–22307,22948–23107`. The post-Cataclysm table and unsupported nonnumeric route identifiers are excluded. See `LICENSE.InFlight.txt`.
 
 ```sh
 lua5.1 tools/import-inflight-data.lua /path/to/pinned/InFlight
