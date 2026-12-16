@@ -1,0 +1,5 @@
+package-as: RGXTravelTimers
+ignore:
+  - tests
+  - tools
+  - .gitlab-ci.yml

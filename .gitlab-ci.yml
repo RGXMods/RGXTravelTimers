@@ -1,0 +1,9 @@
+include:
+  - project: rgxmods/warcraft/RGX-Framework
+    ref: main
+    file: /.gitlab/ci/addon.yml
+
+flight:runtime:
+  extends: addon:validate
+  script:
+    - lua5.1 tests/flight.lua

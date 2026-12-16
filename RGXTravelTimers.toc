@@ -1,0 +1,17 @@
+## Interface: 11509, 16001
+## Version: 0.1.0
+## Title: |cff8B1538RGX|r |cffffffff|| Travel Timers|r
+## Notes: Flight-path countdowns for WoW Forever and Classic Era. /rtt for options.
+## Author: DonnieDice
+## Category: RGX
+## Group: RGX
+## RequiredDeps: RGX-Framework
+## X-RGX-Framework-MinVersion: 2.28.7
+## X-RGX-Contract-Format: 1
+## SavedVariables: RGXTravelTimersDB
+## IconTexture: Interface\AddOns\RGX-Framework\media\square.tga
+
+core/Flight.lua
+data/classic-era.lua
+data/forever.lua
+RGXTravelTimers.lua
