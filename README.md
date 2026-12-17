@@ -27,6 +27,13 @@ python3 tools/derive-flight-geometry.py taxi-exports.json > data/geometry.lua
 lua5.1 tests/flight.lua
 ```
 
+For dock research, also export `TaxiNodes` and `GameObjects` for the same
+build. `python3 tools/inspect-dock-candidates.py dock-exports.json <build>`
+lists delayed Blizzard waypoints and their nearest named signposts on the
+same world map. The report records its input hashes. These are QA candidates:
+nearby signs can mark different berths, and waypoint delays do not establish
+the running schedule or identify a route. The report is not loaded by the addon.
+
 ### Client evidence
 
 - Forever **1.60.1.71427**, `Gethe/wow-ui-source@28a0b3411eda`: `Blizzard_APIDocumentationGenerated/TaxiMapDocumentation.lua:11–24,128–136`; `SystemDocumentation.lua:134–146`; `LossOfControlDocumentation.lua:132`; `UnitDocumentation.lua:2570`. Legacy globals and taxi events are indexed in Forever dump **1.60.1.71139** `@bac27281b3ee`, `Resources/GlobalAPI.lua:5693,5923,5928,6613,6634–6642,6744,6785` and `Resources/Events.lua:1293,1821,1845–1846`.
