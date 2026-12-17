@@ -9,7 +9,7 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: RGXMods/RGX-Framework/.github/workflows/publish-consumer-addon.yml@a6cc8648b6d57eb92ed6757e13194b73b2a24980
+    uses: RGXMods/RGX-Framework/.github/workflows/publish-consumer-addon.yml@3b3eba68f6c47ab510fdc1147bfd7089a519e25b
     with:
       addon: RGXTravelTimers
     secrets:
