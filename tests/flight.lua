@@ -8,7 +8,7 @@ Load("data/reference-times.lua")
 
 local checks = 0
 local function Equal(actual, expected, label)
-    assert(actual == expected or (type(actual) == "number" and type(expected) == "number" and math.abs(actual - expected) < 0.000001), label .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
+    assert(actual == expected, label .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
     checks = checks + 1
 end
 

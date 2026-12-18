@@ -40,16 +40,16 @@ function Flight.ReferencePace(reference, geometry)
     return (speeds[middle] + speeds[middle + 1]) / 2
 end
 
-local function SumLegs(from, to, hops, durationForLeg)
+local function SumLegs(from, to, hops, valueForLeg)
     if type(hops) ~= "table" or #hops < 1 then return end
     local total, previous = 0, from
     for _, nextNode in ipairs(hops) do
-        local duration = durationForLeg(previous, nextNode)
-        if not IsDuration(duration) or nextNode == previous then return end
-        total = total + duration
+        local value = valueForLeg(previous, nextNode)
+        if not value or nextNode == previous then return end
+        total = total + value
         previous = nextNode
     end
-    if previous == to and IsDuration(total) then return total end
+    if previous == to then return total end
 end
 
 function Flight.Estimate(learned, geometry, pace, from, to, hops, reference, referencePace)
@@ -57,11 +57,11 @@ function Flight.Estimate(learned, geometry, pace, from, to, hops, reference, ref
     if IsDuration(observed) then return observed, "observed" end
 
     if geometry and IsPace(pace) then
-        local calibrated = SumLegs(from, to, hops, function(a, b)
-            local distance = LegDistance(geometry, a, b)
-            if distance then return distance / pace end
+        local distance = SumLegs(from, to, hops, function(a, b)
+            return LegDistance(geometry, a, b)
         end)
-        if calibrated then return calibrated, "calibrated" end
+        local calibrated = distance and distance / pace
+        if IsDuration(calibrated) then return calibrated, "calibrated" end
     end
 
     -- A connecting route can differ from a previously published endpoint
@@ -70,9 +70,10 @@ function Flight.Estimate(learned, geometry, pace, from, to, hops, reference, ref
         local seconds = LegDuration(reference, a, b)
         if seconds then return seconds end
         local distance = LegDistance(geometry, a, b)
-        if distance and IsPace(referencePace) then return distance / referencePace end
+        local estimate = distance and IsPace(referencePace) and distance / referencePace
+        if IsDuration(estimate) then return estimate end
     end)
-    if estimated then return estimated, "reference" end
+    if IsDuration(estimated) then return estimated, "reference" end
 
     -- The endpoint estimate is a fallback if the client cannot identify all
     -- intermediate stops. It is always displayed as approximate.
