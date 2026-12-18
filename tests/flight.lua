@@ -13,7 +13,8 @@ local function Equal(actual, expected, label)
 end
 
 local era = ns.geometry["1.15.9.71313"]
-local forever = ns.geometry["1.60.1.71427"]
+local forever = ns.geometry["1.60.1.71542"]
+Equal(forever, ns.geometry["1.60.1.71427"], "verified Forever builds share identical geometry")
 local reference = ns.referenceTimes.forever.Horde
 Equal(reference[10][13], 74, "Forever overrides Classic Era timing")
 Equal(ns.referenceTimes["classic-era"].Horde[10][13], 95, "Classic Era timings separate")
@@ -46,7 +47,7 @@ UIParent = Frame()
 
 local now, airborne, dead = 0, false, false
 local to = 13
-local build = "71427"
+local build = "71542"
 local connecting = false
 GetTime = function() return now end
 GetBuildInfo = function() return "1.60.1", build end
