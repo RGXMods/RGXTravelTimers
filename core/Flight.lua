@@ -6,25 +6,78 @@ local function IsDuration(seconds)
     return type(seconds) == "number" and seconds >= 1 and seconds <= 3600
 end
 
-function Flight.Estimate(learned, geometry, pace, from, to, hops)
-    local observed = learned[from] and learned[from][to]
-    if IsDuration(observed) then
-        return observed, "observed"
-    end
-    if not geometry or not hops or type(pace) ~= "number" or not (pace > 0 and pace < math.huge) then
-        return
-    end
+local function IsPace(pace)
+    return type(pace) == "number" and pace > 0 and pace < math.huge
+end
 
-    local distance = 0
-    local previous = from
+local function LegDuration(reference, from, to)
+    local seconds = reference and reference[from] and reference[from][to]
+    if IsDuration(seconds) then return seconds end
+end
+
+local function LegDistance(geometry, from, to)
+    local distance = geometry and geometry[from] and geometry[from][to]
+    if type(distance) == "number" and distance > 0 and distance < math.huge then return distance end
+end
+
+-- Derive a conservative first-flight speed from reference timings on known
+-- direct paths. The median limits the influence of anomalous timings.
+function Flight.ReferencePace(reference, geometry)
+    if not reference or not geometry then return end
+    local speeds = {}
+    for from, legs in pairs(geometry) do
+        for to, distance in pairs(legs) do
+            local seconds = LegDuration(reference, from, to)
+            if seconds and type(distance) == "number" and distance > 0 and distance < math.huge then
+                speeds[#speeds + 1] = distance / seconds
+            end
+        end
+    end
+    if #speeds < 5 then return end
+    table.sort(speeds)
+    local middle = math.floor(#speeds / 2)
+    if #speeds % 2 == 1 then return speeds[middle + 1] end
+    return (speeds[middle] + speeds[middle + 1]) / 2
+end
+
+local function SumLegs(from, to, hops, durationForLeg)
+    if type(hops) ~= "table" or #hops < 1 then return end
+    local total, previous = 0, from
     for _, nextNode in ipairs(hops) do
-        local leg = geometry[previous] and geometry[previous][nextNode]
-        if not leg then return end
-        distance = distance + leg
+        local duration = durationForLeg(previous, nextNode)
+        if not IsDuration(duration) or nextNode == previous then return end
+        total = total + duration
         previous = nextNode
     end
-    local duration = distance / pace
-    if previous == to and IsDuration(duration) then return duration, "calibrated" end
+    if previous == to and IsDuration(total) then return total end
+end
+
+function Flight.Estimate(learned, geometry, pace, from, to, hops, reference, referencePace)
+    local observed = learned[from] and learned[from][to]
+    if IsDuration(observed) then return observed, "observed" end
+
+    if geometry and IsPace(pace) then
+        local calibrated = SumLegs(from, to, hops, function(a, b)
+            local distance = LegDistance(geometry, a, b)
+            if distance then return distance / pace end
+        end)
+        if calibrated then return calibrated, "calibrated" end
+    end
+
+    -- A connecting route can differ from a previously published endpoint
+    -- duration; use its actual legs whenever every leg has an estimate.
+    local estimated = SumLegs(from, to, hops, function(a, b)
+        local seconds = LegDuration(reference, a, b)
+        if seconds then return seconds end
+        local distance = LegDistance(geometry, a, b)
+        if distance and IsPace(referencePace) then return distance / referencePace end
+    end)
+    if estimated then return estimated, "reference" end
+
+    -- The endpoint estimate is a fallback if the client cannot identify all
+    -- intermediate stops. It is always displayed as approximate.
+    local known = LegDuration(reference, from, to)
+    if known then return known, "reference" end
 end
 
 function Flight.FormatTime(seconds)

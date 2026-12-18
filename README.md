@@ -1,24 +1,35 @@
 # RGX | Travel Timers
 
-A standalone WoW Forever and Classic Era addon for flight-path countdowns. It uses RGX-Framework for options, chat, saved settings and the minimap launcher.
+See how long your next flight will take in World of Warcraft: Forever and Classic Era. Travel Timers automatically displays a movable countdown and progress bar when you take a flight, then hides it when you land.
 
 Download from [GitHub Releases](https://github.com/RGXMods/RGXTravelTimers/releases/latest), [CurseForge](https://www.curseforge.com/wow/addons/rgx-travel-timers), or [Wago Addons](https://addons.wago.io/addons/rgx-travel-timers).
 
-## Flight paths
+## Features
 
-The movable HUD appears while the client reports that the character is on a taxi. It uses your character's completed trips for known routes. After a confirmed direct flight on a supported build, it can also estimate unflown routes using Blizzard waypoint distances and the pace measured on that flight. All legs need usable coordinates for a multi-hop estimate. Until then, or when an estimate expires, the HUD shows elapsed time.
+- Estimated countdowns, including supported flight paths on your very first flight.
+- Flight durations learned from completed trips on your character.
+- Estimates for connecting flights and an elapsed-time display when no estimate is available.
+- Movable, lockable timer with an automatic display while flying.
 
-Only uninterrupted flights with a recognized route and a confirmed landing teach the timer. A UI reload can restore an airborne countdown; after signing in during an existing flight, elapsed time starts when the addon sees the taxi. The client does not report an authoritative ETA. Waypoint distances approximate the flown path, and speed changes can affect both observed and calibrated estimates.
+Flight times are approximate. Flight-speed perks, route differences and client updates can affect estimates.
 
-## Installation and controls
+## Installation
 
-Install RGX-Framework 2.28.7 or newer and place `RGXTravelTimers` in the client’s `Interface/AddOns/` folder. Open options with `/rtt`, the minimap button, or the addon’s Blizzard Settings entry. Drag the HUD to reposition it; **Lock timer position** prevents dragging. The header bug icon switches between the in-panel Debug page and travel settings. Diagnostics start off.
+Install [RGX-Framework](https://www.curseforge.com/wow/addons/rgx-framework) 2.28.7 or newer and place `RGXTravelTimers` in the client’s `Interface/AddOns/` folder. Open settings with `/rtt`, the minimap button, or the game's add-on settings. Drag the timer to reposition it or enable **Lock timer position**.
 
 Dock-only boat and zeppelin status is tracked separately in [#2](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGXTravelTimers/-/work_items/2).
 
 ## Data and development
 
-Travel Timers derives geometry from Blizzard's `TaxiPath` and `TaxiPathNode` client tables for Forever `1.60.1.71427` and Classic Era `1.15.9.71313`. The generator sums consecutive 3D waypoint distances and skips ambiguous routes, cross-continent transitions, flagged waypoints, and delays. Geometry applies only to the exact build it was generated from. The addon measures flight times itself; it bundles no timing table.
+Travel Timers derives geometry from Blizzard's `TaxiPath` and `TaxiPathNode` client tables for Forever `1.60.1.71427` and Classic Era `1.15.9.71313`. The generator sums consecutive 3D waypoint distances and skips ambiguous routes, cross-continent transitions, flagged waypoints, and delays. Geometry applies only to the exact build it was generated from. The first-flight reference durations come from the MIT-licensed InFlight `38c6a71a612f9dc0b0fa756f985bc518f21d36e4` revision. Classic Era uses its Classic table; Forever applies the Forever-specific overrides. Credit: TotalPackage, Deranjata and LudiusMaximus. See [LICENSE.InFlight.txt](LICENSE.InFlight.txt). The RGX timer, geometry calculations, and interface remain independent.
+
+A recorded trip takes priority over geometry calibrated from completed direct flights, then the reference times or distances divided by a median speed calculated from the reference times. Only confirmed, uninterrupted flights are recorded. An expired estimate reverts to elapsed time; UI reloads can restore an active timer, but do not teach it.
+
+To regenerate the reference durations from the pinned licensed revision:
+
+```sh
+python3 tools/import-reference-times.py /path/to/InFlight/Defaults.lua > data/reference-times.lua
+```
 
 To regenerate the geometry, export both tables from `https://wago.tools/db2/<table>/csv?build=<build>`. Put the CSV text in a JSON object keyed by `<build>/<table>`. The generated file records the SHA-256 of each export.
 
