@@ -149,3 +149,5 @@ ns.geometry = {
         [84] = { [86] = 1897, [87] = 1539 },
     },
 }
+-- 1.60.1.71542 exports are byte-identical to 1.60.1.71427 (both tables verified).
+ns.geometry["1.60.1.71542"] = ns.geometry["1.60.1.71427"]

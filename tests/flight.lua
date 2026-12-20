@@ -4,6 +4,7 @@ local function Load(path)
 end
 Load("core/Flight.lua")
 Load("data/geometry.lua")
+Load("data/reference-times.lua")
 
 local checks = 0
 local function Equal(actual, expected, label)
@@ -12,7 +13,19 @@ local function Equal(actual, expected, label)
 end
 
 local era = ns.geometry["1.15.9.71313"]
-local forever = ns.geometry["1.60.1.71427"]
+local forever = ns.geometry["1.60.1.71542"]
+Equal(forever, ns.geometry["1.60.1.71427"], "verified Forever builds share identical geometry")
+local reference = ns.referenceTimes.forever.Horde
+Equal(reference[10][13], 74, "Forever overrides Classic Era timing")
+Equal(ns.referenceTimes["classic-era"].Horde[10][13], 95, "Classic Era timings separate")
+Equal(ns.Flight.Estimate({}, forever, nil, 10, 13, { 13 }, reference), 74, "first direct flight has a reference estimate")
+Equal(ns.Flight.Estimate({}, forever, nil, 10, 13, { 11, 13 }, reference), 253, "first connecting flight follows actual legs")
+Equal(ns.Flight.Estimate({ [10] = { [13] = 72 } }, forever, nil, 10, 13, { 13 }, reference), 72, "recorded time beats reference")
+Equal(ns.Flight.Estimate({}, { [1] = { [2] = 120 }, [2] = { [3] = 230 } }, nil, 1, 3, { 2, 3 }, { [1] = { [2] = 12 } }, 10), 35, "missing reference leg estimated by geometry")
+Equal(ns.Flight.Estimate({}, nil, nil, 1, 3, { 2, 3 }, { [1] = { [2] = 12 } }), nil, "unknown routes stay unknown")
+Equal(ns.Flight.ReferencePace({ [1] = { [2] = 10, [3] = 10, [4] = 10, [5] = 10, [6] = 10 } },
+    { [1] = { [2] = 100, [3] = 100, [4] = 100, [5] = 110, [6] = 10000 } }), 10, "median reference pace resists outliers")
+Equal(ns.Flight.ReferencePace({ [1] = { [2] = 10 } }, { [1] = { [2] = 100 } }), nil, "not enough calibration samples")
 Equal(era[10][13], 2847, "Era geometry for Blizzard path 440")
 Equal(forever[10][13], 2868, "Forever geometry for Blizzard path 440")
 Equal(ns.Flight.Estimate({}, { [1] = { [2] = 120 }, [2] = { [3] = 230 } }, 10, 1, 3, { 2, 3 }), 35, "all legs present")
@@ -34,12 +47,13 @@ UIParent = Frame()
 
 local now, airborne, dead = 0, false, false
 local to = 13
-local build = "71427"
+local build = "71542"
 local connecting = false
 GetTime = function() return now end
 GetBuildInfo = function() return "1.60.1", build end
 UnitOnTaxi = function() return airborne end
 UnitIsDeadOrGhost = function() return dead end
+UnitFactionGroup = function() return "Horde" end
 GetNumRoutes = function() return connecting and 2 or 1 end
 TaxiGetNodeSlot = function(_, leg, first)
     if leg == 1 then return first and 3 or 1 end
@@ -99,7 +113,7 @@ Tick(1, false)
 Equal(addon.hud.visible, false, "no HUD before actual takeoff")
 Tick(2, true)
 Equal(addon.hud.visible, true, "HUD while taking taxi")
-Equal(addon.hud.time.text, "0:00 elapsed — ETA unknown", "no bundled duration for a new character")
+Equal(addon.hud.time.text, "~1:14 remaining", "first flight has a reference estimate")
 Tick(74, false)
 Equal(addon.hud.visible, false, "HUD hidden immediately on landing")
 Equal(char.flightTimes, nil, "wait for landing corroboration")
@@ -109,7 +123,7 @@ Equal(char.flightCalibration.pace, forever[10][13] / 72, "normal direct flight c
 
 Select()
 Tick(75, true)
-Equal(addon.hud.time.text, "~1:12 remaining (observed)", "character observation takes precedence")
+Equal(addon.hud.time.text, "~1:12 remaining", "character observation takes precedence")
 hooks.TaxiRequestEarlyLanding()
 Tick(85, false)
 Event("PLAYER_CONTROL_GAINED")
@@ -120,7 +134,7 @@ to = 99999
 Select()
 Tick(88, true)
 Tick(93, true)
-Equal(addon.hud.time.text, "0:05 elapsed — ETA unknown", "unknown destination uses elapsed time")
+Equal(addon.hud.time.text, "0:05 elapsed", "unknown destination uses elapsed time")
 Event("PLAYER_LEAVING_WORLD")
 Equal(addon.hud.visible, false, "leaving the world hides the timer")
 airborne = false
@@ -132,9 +146,9 @@ Select()
 Tick(94, true)
 Load("RGXTravelTimers.lua")
 Event("PLAYER_ENTERING_WORLD", false, true)
-Equal(addon.hud.time.text, "~1:12 remaining (observed)", "UI reload recovers timer")
+Equal(addon.hud.time.text, "~1:12 remaining", "UI reload recovers timer")
 Tick(168, true)
-Equal(addon.hud.time.text, "1:14 elapsed — estimate expired", "expired estimate falls back to elapsed")
+Equal(addon.hud.time.text, "1:14 elapsed", "expired estimate falls back to elapsed")
 Tick(170, false)
 Event("PLAYER_CONTROL_GAINED")
 Equal(char.flightTimes[10][13], 72, "reload trip does not overwrite")
@@ -143,7 +157,7 @@ Select()
 Tick(171, true)
 Load("RGXTravelTimers.lua")
 Event("PLAYER_ENTERING_WORLD", true, false)
-Equal(addon.hud.time.text, "0:00 elapsed — ETA unknown", "login does not recover stale countdown")
+Equal(addon.hud.time.text, "0:00 elapsed", "login does not recover stale countdown")
 Tick(180, false)
 Event("PLAYER_CONTROL_GAINED")
 Equal(char.flightTimes[10][13], 72, "login mid-flight never learns a partial trip")
@@ -180,10 +194,15 @@ Load("RGXTravelTimers.lua")
 Event("PLAYER_ENTERING_WORLD", true, false)
 Select()
 Tick(217, true)
-Equal(addon.hud.time.text, "0:00 elapsed — ETA unknown", "do not use another build's geometry or calibration")
+Equal(addon.flight.confidence, "reference", "fallback to faction timing on an unknown build")
+Equal(addon.flight.duration, reference[10][11], "do not use another build's geometry or calibration")
 
+local original = addon.flight.duration
+Load("RGXTravelTimers.lua")
+Event("PLAYER_ENTERING_WORLD", false, true)
+Equal(addon.flight.duration, original, "reload preserves a reference countdown")
 char.inFlight = { startedAt = now, duration = 60, confidence = "baseline" }
 Load("RGXTravelTimers.lua")
 Event("PLAYER_ENTERING_WORLD", false, true)
-Equal(addon.hud.time.text, "0:00 elapsed — ETA unknown", "discard an old bundled estimate after reload")
+Equal(addon.hud.time.text, "0:00 elapsed", "discard an old bundled estimate after reload")
 print(string.format("Flight timers: %d checks passed", checks))

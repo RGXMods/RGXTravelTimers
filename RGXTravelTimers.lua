@@ -65,12 +65,13 @@ local function RouteSelected(self, slot)
         and calibration.pace
     local legs = self.geometry and self.geometry[map.source]
     local duration, confidence = Flight.Estimate(self.db.char.flightTimes or {},
-        self.geometry, pace, map.source, destination.id, hops)
+        self.geometry, pace, map.source, destination.id, hops, self.reference, self.referencePace)
     self.selection = {
         selectedAt = now, from = map.source, to = destination.id,
         destination = destination.name, duration = duration, confidence = confidence,
         directDistance = hops and #hops == 1 and legs and legs[destination.id] or nil,
         geometryBuild = self.geometryBuild,
+        referenceFlavor = flavor,
     }
     Debug(self, "Taxi selection recorded; waiting for takeoff.")
     self.taxiMap = nil
@@ -142,10 +143,9 @@ local function UpdateHUD(self)
     if remaining and remaining > 0 then
         hud.bar:SetMinMaxValues(0, flight.duration)
         hud.bar:SetValue(elapsed)
-        hud.time:SetText("~" .. Flight.FormatTime(math.ceil(remaining)) .. " remaining (" .. flight.confidence .. ")")
+        hud.time:SetText("~" .. Flight.FormatTime(math.ceil(remaining)) .. " remaining")
     else
-        hud.time:SetText(Flight.FormatTime(elapsed) .. " elapsed — "
-            .. (flight.duration and "estimate expired" or "ETA unknown"))
+        hud.time:SetText(Flight.FormatTime(elapsed) .. " elapsed")
     end
     hud:Show()
 end
@@ -160,7 +160,9 @@ local function EnterWorld(self, _, reloading)
             and now - saved.startedAt <= 3600 and not saved.offTaxiAt then
             self.flight = saved
             if saved.confidence ~= "observed"
-                and (saved.confidence ~= "calibrated" or saved.geometryBuild ~= self.geometryBuild or not self.geometry) then
+                and not (saved.confidence == "calibrated" and saved.geometryBuild == self.geometryBuild and self.geometry)
+                and not (saved.confidence == "reference" and saved.referenceFlavor == flavor
+                    and saved.geometryBuild == self.geometryBuild) then
                 saved.duration, saved.confidence = nil, nil
             end
             -- Reload time is not independently measured; never learn from this trip.
@@ -264,6 +266,10 @@ local function Initialize(self)
             self.geometry = ns.geometry[self.geometryBuild]
         end
     end
+    local faction = type(UnitFactionGroup) == "function" and UnitFactionGroup("player")
+    local references = ns.referenceTimes and ns.referenceTimes[flavor]
+    self.reference = references and references[faction]
+    self.referencePace = Flight.ReferencePace(self.reference, self.geometry)
     CreateHUD(self)
     RGX:Hook(_G, "TakeTaxiNode", function(slot) RouteSelected(self, slot) end)
     self.canDetectEarlyLanding = RGX:Hook(_G, "TaxiRequestEarlyLanding", function()
